@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>出席管理ダッシュボード | 生徒総会</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: rgba(255,255,255,0.08);
+    --green: #3fb950; --green-dim: rgba(63,185,80,0.15); --green-border: rgba(63,185,80,0.3);
+    --text: #e6edf3; --muted: #8b949e; --radius: 12px;
+  }
+  body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1.5rem; gap: 1.5rem; }
+  header { text-align: center; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; background: var(--green-dim); border: 1px solid var(--green-border); color: var(--green); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; padding: 4px 12px; border-radius: 100px; margin-bottom: 1rem; }
+  .live-dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%; animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  h1 { font-size: 20px; font-weight: 700; margin-bottom: 0.25rem; }
+  .header-sub { font-size: 13px; color: var(--muted); }
+
+  .counter-card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 2.5rem 3rem; text-align: center; min-width: 280px; position: relative; overflow: hidden; }
+  .counter-card::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(63,185,80,0.06) 0%, transparent 70%); pointer-events: none; }
+  .count-label { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 0.75rem; text-transform: uppercase; }
+  .count-num { font-family: 'DM Mono', monospace; font-size: 80px; font-weight: 500; color: var(--green); line-height: 1; margin-bottom: 0.5rem; transition: transform 0.2s cubic-bezier(0.175,0.885,0.32,1.275); }
+  .count-num.bump { transform: scale(1.12); }
+  .count-sub { font-size: 14px; color: var(--muted); }
+
+  .info-row { display: flex; gap: 12px; width: 100%; max-width: 420px; }
+  .info-box { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .ib-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+  .ib-val { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; color: var(--text); }
+
+  .log-wrap { width: 100%; max-width: 420px; }
+  .log-header { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; margin-bottom: 8px; }
+  .log-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; max-height: 180px; overflow-y: auto; }
+  .log-item { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid var(--border); font-size: 13px; animation: slideIn 0.3s ease; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+  .log-item:last-child { border-bottom: none; }
+  .log-dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; flex-shrink: 0; }
+  .log-text { color: var(--text); flex: 1; }
+  .log-time { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--muted); }
+  .log-empty { padding: 20px; text-align: center; font-size: 13px; color: var(--muted); }
+
+  .controls { display: flex; gap: 10px; }
+  .btn { font-family: 'Noto Sans JP', sans-serif; font-size: 13px; font-weight: 500; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; transition: background 0.12s; background: var(--surface); color: var(--muted); }
+  .btn:hover { background: rgba(255,255,255,0.07); color: var(--text); }
+  .btn-danger { border-color: rgba(248,81,73,0.3); color: #f85149; background: rgba(248,81,73,0.06); }
+  .btn-danger:hover { background: rgba(248,81,73,0.15); }
+  .last-update { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+  .qr-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; text-align: center; max-width: 420px; width: 100%; }
+  .qr-title { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  #qr-img { display: block; margin: 0 auto 12px; border-radius: 8px; }
+  .qr-url { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); word-break: break-all; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge"><div class="live-dot"></div>LIVE</div>
+  <h1>出席管理ダッシュボード</h1>
+  <p class="header-sub">生徒総会 — リアルタイム出席カウント</p>
+</header>
+
+<div class="counter-card">
+  <div class="count-label">出席登録人数</div>
+  <div class="count-num" id="count-num">—</div>
+  <div class="count-sub">人が登録済み</div>
+</div>
+
+<div class="info-row">
+  <div class="info-box">
+    <div class="ib-label">直近の登録</div>
+    <div class="ib-val" id="last-time">——</div>
+  </div>
+  <div class="info-box">
+    <div class="ib-label">更新間隔</div>
+    <div class="ib-val">3秒</div>
+  </div>
+</div>
+
+<div class="log-wrap">
+  <div class="log-header">登録ログ</div>
+  <div class="log-list" id="log-list"><div class="log-empty">まだ登録がありません</div></div>
+</div>
+
+<div class="qr-section">
+  <div class="qr-title">生徒用QRコード</div>
+  <img id="qr-img" width="160" height="160" alt="QRコード" src="">
+  <div class="qr-url" id="qr-url-label"></div>
+</div>
+
+<div class="controls">
+  <button class="btn" onclick="refresh()">今すぐ更新</button>
+  <button class="btn btn-danger" onclick="resetData()">データをリセット</button>
+</div>
+
+<div class="last-update" id="last-update">最終更新: ——</div>
+
+<script>
+  const DB = 'https://soukaicheckin-default-rtdb.firebaseio.com';
+  let prevCount = -1;
+  let logEntries = [];
+
+  function fmt(d) { return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0')+':'+d.getSeconds().toString().padStart(2,'0'); }
+
+  function bumpAnim() {
+    const el = document.getElementById('count-num');
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+    setTimeout(() => el.classList.remove('bump'), 350);
+  }
+
+  function addLog(n, timeStr) {
+    const t = timeStr ? new Date(timeStr) : new Date();
+    logEntries.unshift({ text: `出席者 ${n}人目`, time: fmt(t) });
+    if (logEntries.length > 30) logEntries.pop();
+    renderLog();
+    document.getElementById('last-time').textContent = fmt(t);
+  }
+
+  function renderLog() {
+    const el = document.getElementById('log-list');
+    if (!logEntries.length) { el.innerHTML = '<div class="log-empty">まだ登録がありません</div>'; return; }
+    el.innerHTML = logEntries.map(e =>
+      `<div class="log-item"><div class="log-dot"></div><div class="log-text">${e.text}</div><div class="log-time">${e.time}</div></div>`
+    ).join('');
+  }
+
+  async function refresh() {
+    try {
+      const [countRes, logsRes] = await Promise.all([
+        fetch(`${DB}/count.json`),
+        fetch(`${DB}/logs.json`)
+      ]);
+      const count = (await countRes.json()) || 0;
+      const logsRaw = await logsRes.json();
+
+      document.getElementById('count-num').textContent = count;
+
+      if (count > prevCount && prevCount >= 0) {
+        // Find newest log entry
+        let newestTime = null;
+        if (logsRaw) {
+          const times = Object.values(logsRaw).map(l => l.time).sort();
+          newestTime = times[times.length - 1];
+        }
+        for (let i = prevCount + 1; i <= count; i++) addLog(i, newestTime);
+        bumpAnim();
+      } else if (prevCount === -1 && count > 0) {
+        // Initial load with existing data
+        document.getElementById('count-num').textContent = count;
+        if (logsRaw) {
+          const sorted = Object.values(logsRaw).sort((a,b) => a.time > b.time ? -1 : 1);
+          sorted.slice(0, 30).forEach((l, i) => {
+            logEntries.push({ text: `出席者 ${count - i}人目`, time: fmt(new Date(l.time)) });
+          });
+          renderLog();
+          document.getElementById('last-time').textContent = fmt(new Date(sorted[0].time));
+        }
+      }
+
+      prevCount = count;
+      document.getElementById('last-update').textContent = '最終更新: ' + fmt(new Date());
+    } catch(e) {
+      document.getElementById('last-update').textContent = '更新失敗: ' + fmt(new Date());
+    }
+  }
+
+  async function resetData() {
+    if (!confirm('出席データをリセットしますか？この操作は取り消せません。')) return;
+    await Promise.all([
+      fetch(`${DB}/count.json`, { method: 'PUT', body: JSON.stringify(0) }),
+      fetch(`${DB}/devices.json`, { method: 'DELETE' }),
+      fetch(`${DB}/logs.json`, { method: 'DELETE' })
+    ]);
+    prevCount = 0;
+    logEntries = [];
+    document.getElementById('count-num').textContent = '0';
+    document.getElementById('last-time').textContent = '——';
+    renderLog();
+  }
+
+  // QR code
+  function makeQR() {
+    const checkinUrl = location.href.replace('admin.html', 'checkin.html');
+    document.getElementById('qr-url-label').textContent = checkinUrl;
+    const encoded = encodeURIComponent(checkinUrl);
+    document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encoded}&bgcolor=161b22&color=ffffff&format=png`;
+  }
+
+  makeQR();
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>
