@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>採決管理 | 生徒総会</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: rgba(255,255,255,0.08);
+    --blue: #58a6ff; --blue-dim: rgba(88,166,255,0.12); --blue-border: rgba(88,166,255,0.3);
+    --green: #3fb950; --red: #f85149;
+    --text: #e6edf3; --muted: #8b949e; --radius: 12px;
+  }
+  body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 2rem 1.5rem; gap: 1.5rem; }
+  header { text-align: center; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; background: var(--blue-dim); border: 1px solid var(--blue-border); color: var(--blue); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; padding: 4px 12px; border-radius: 100px; margin-bottom: 1rem; }
+  .live-dot { width: 7px; height: 7px; background: var(--blue); border-radius: 50%; animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  h1 { font-size: 20px; font-weight: 700; margin-bottom: 0.25rem; }
+  .header-sub { font-size: 13px; color: var(--muted); }
+
+  .total-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 32px; text-align: center; }
+  .total-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+  .total-num { font-family: 'DM Mono', monospace; font-size: 36px; font-weight: 500; color: var(--blue); }
+
+  .agenda-cards { display: flex; flex-direction: column; gap: 1rem; width: 100%; max-width: 480px; }
+  .agenda-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem; }
+  .agenda-num { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--blue); margin-bottom: 4px; text-transform: uppercase; }
+  .agenda-title { font-size: 15px; font-weight: 700; margin-bottom: 1.25rem; color: var(--text); line-height: 1.5; }
+
+  .bars { display: flex; flex-direction: column; gap: 10px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; }
+  .bar-label { font-size: 13px; font-weight: 700; width: 36px; flex-shrink: 0; }
+  .bar-label.approve { color: var(--green); }
+  .bar-label.reject { color: var(--red); }
+  .bar-track { flex: 1; background: rgba(255,255,255,0.06); border-radius: 100px; height: 26px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 100px; transition: width 0.5s ease; display: flex; align-items: center; padding-left: 10px; min-width: 2px; }
+  .bar-fill.approve { background: var(--green); }
+  .bar-fill.reject { background: var(--red); }
+  .bar-pct { font-family: 'DM Mono', monospace; font-size: 11px; color: rgba(255,255,255,0.8); font-weight: 500; }
+  .bar-count { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; width: 52px; text-align: right; flex-shrink: 0; color: var(--muted); }
+
+  .verdict { margin-top: 1rem; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 700; text-align: center; }
+  .verdict.approved { background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid rgba(63,185,80,0.3); }
+  .verdict.rejected { background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid rgba(248,81,73,0.3); }
+  .verdict.pending { background: rgba(255,255,255,0.04); color: var(--muted); border: 1px solid var(--border); }
+
+  .bottom-row { display: flex; gap: 12px; width: 100%; max-width: 480px; flex-wrap: wrap; }
+  .qr-section { flex: 1; min-width: 150px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem; text-align: center; }
+  .qr-title { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+  #qr-img { display: block; margin: 0 auto 8px; border-radius: 6px; }
+  .qr-url { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); word-break: break-all; }
+
+  .controls-box { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+  .btn { font-family: 'Noto Sans JP', sans-serif; font-size: 13px; font-weight: 500; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; background: var(--surface); color: var(--muted); white-space: nowrap; transition: background 0.12s; }
+  .btn:hover { background: rgba(255,255,255,0.07); color: var(--text); }
+  .btn-danger { border-color: rgba(248,81,73,0.3); color: var(--red); background: rgba(248,81,73,0.06); }
+  .btn-danger:hover { background: rgba(248,81,73,0.15); }
+  .last-update { font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="badge"><div class="live-dot"></div>LIVE</div>
+  <h1>採決管理ダッシュボード</h1>
+  <p class="header-sub">第4号議案 — リアルタイム集計</p>
+</header>
+
+<div class="total-box">
+  <div class="total-label">投票総数</div>
+  <div class="total-num" id="total-count">—</div>
+</div>
+
+<div class="agenda-cards">
+  <div class="agenda-card">
+    <div class="agenda-num">第4号議案 第1項</div>
+    <div class="agenda-title" id="title-1">—</div>
+    <div class="bars">
+      <div class="bar-row">
+        <div class="bar-label approve">承認</div>
+        <div class="bar-track"><div class="bar-fill approve" id="bar-1-approve" style="width:0%"><span class="bar-pct" id="pct-1-approve"></span></div></div>
+        <div class="bar-count" id="cnt-1-approve">0票</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label reject">否認</div>
+        <div class="bar-track"><div class="bar-fill reject" id="bar-1-reject" style="width:0%"><span class="bar-pct" id="pct-1-reject"></span></div></div>
+        <div class="bar-count" id="cnt-1-reject">0票</div>
+      </div>
+    </div>
+    <div class="verdict pending" id="verdict-1">集計中…</div>
+  </div>
+
+  <div class="agenda-card">
+    <div class="agenda-num">第4号議案 第2項</div>
+    <div class="agenda-title" id="title-2">—</div>
+    <div class="bars">
+      <div class="bar-row">
+        <div class="bar-label approve">承認</div>
+        <div class="bar-track"><div class="bar-fill approve" id="bar-2-approve" style="width:0%"><span class="bar-pct" id="pct-2-approve"></span></div></div>
+        <div class="bar-count" id="cnt-2-approve">0票</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label reject">否認</div>
+        <div class="bar-track"><div class="bar-fill reject" id="bar-2-reject" style="width:0%"><span class="bar-pct" id="pct-2-reject"></span></div></div>
+        <div class="bar-count" id="cnt-2-reject">0票</div>
+      </div>
+    </div>
+    <div class="verdict pending" id="verdict-2">集計中…</div>
+  </div>
+</div>
+
+<div class="bottom-row">
+  <div class="qr-section">
+    <div class="qr-title">生徒用QRコード</div>
+    <img id="qr-img" width="120" height="120" alt="QRコード" src="">
+    <div class="qr-url" id="qr-url-label"></div>
+  </div>
+  <div class="controls-box">
+    <button class="btn" onclick="refresh()">今すぐ更新</button>
+    <button class="btn btn-danger" onclick="resetData()">リセット</button>
+  </div>
+</div>
+
+<div class="last-update" id="last-update">最終更新: ——</div>
+
+<script>
+  const DB = 'https://soukaicheckin-default-rtdb.firebaseio.com';
+  const TITLES = {
+    1: '第1項の議案名をここに書く',
+    2: '第2項の議案名をここに書く'
+  };
+  document.getElementById('title-1').textContent = TITLES[1];
+  document.getElementById('title-2').textContent = TITLES[2];
+
+  function fmt(d) { return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0')+':'+d.getSeconds().toString().padStart(2,'0'); }
+
+  function updateItem(item, data) {
+    const approve = data?.approve || 0;
+    const reject = data?.reject || 0;
+    const total = approve + reject;
+
+    ['approve','reject'].forEach(k => {
+      const count = data?.[k] || 0;
+      const pct = total > 0 ? (count / total * 100) : 0;
+      document.getElementById(`bar-${item}-${k}`).style.width = pct.toFixed(1) + '%';
+      document.getElementById(`pct-${item}-${k}`).textContent = total > 0 ? pct.toFixed(0) + '%' : '';
+      document.getElementById(`cnt-${item}-${k}`).textContent = count + '票';
+    });
+
+    const verdict = document.getElementById('verdict-' + item);
+    if (total === 0) {
+      verdict.textContent = '集計中…'; verdict.className = 'verdict pending';
+    } else if (approve > reject) {
+      verdict.textContent = `✔ 承認  （承認 ${approve}票 / 否認 ${reject}票）`; verdict.className = 'verdict approved';
+    } else if (reject > approve) {
+      verdict.textContent = `✗ 否認  （承認 ${approve}票 / 否認 ${reject}票）`; verdict.className = 'verdict rejected';
+    } else {
+      verdict.textContent = `同数  （承認 ${approve}票 / 否認 ${reject}票）`; verdict.className = 'verdict pending';
+    }
+  }
+
+  async function refresh() {
+    try {
+      const res = await fetch(`${DB}/votes.json`);
+      const data = await res.json() || {};
+      updateItem(1, data.item1);
+      updateItem(2, data.item2);
+      const devCount = data.devices ? Object.keys(data.devices).length : 0;
+      document.getElementById('total-count').textContent = devCount;
+      document.getElementById('last-update').textContent = '最終更新: ' + fmt(new Date());
+    } catch(e) {
+      document.getElementById('last-update').textContent = '更新失敗: ' + fmt(new Date());
+    }
+  }
+
+  async function resetData() {
+    if (!confirm('採決データをリセットしますか？この操作は取り消せません。')) return;
+    await fetch(`${DB}/votes.json`, { method: 'DELETE' });
+    [1,2].forEach(i => {
+      ['approve','reject'].forEach(k => {
+        document.getElementById(`bar-${i}-${k}`).style.width = '0%';
+        document.getElementById(`pct-${i}-${k}`).textContent = '';
+        document.getElementById(`cnt-${i}-${k}`).textContent = '0票';
+      });
+      const v = document.getElementById('verdict-' + i);
+      v.textContent = '集計中…'; v.className = 'verdict pending';
+    });
+    document.getElementById('total-count').textContent = '0';
+  }
+
+  function makeQR() {
+    const url = location.href.replace('vote-admin.html', 'vote.html');
+    document.getElementById('qr-url-label').textContent = url;
+    document.getElementById('qr-img').src = `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(url)}&bgcolor=161b22&color=ffffff&format=png`;
+  }
+
+  makeQR();
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>

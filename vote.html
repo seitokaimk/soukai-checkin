@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>採決 | 生徒総会</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f7f7f5; --card: #fff; --text: #1a1a1a; --muted: #666;
+    --blue: #1a6ed8; --blue-light: #e8f0fc;
+    --green: #1D9E75; --green-light: #E1F5EE; --green-dark: #085041;
+    --red: #c0392b; --red-light: #fdecea;
+    --radius: 16px;
+  }
+  body { font-family: 'Noto Sans JP', sans-serif; background: var(--bg); min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 2rem 1.25rem; }
+  .container { width: 100%; max-width: 400px; }
+
+  .school-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--blue-light); color: var(--blue); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; padding: 5px 14px; border-radius: 100px; margin-bottom: 1.5rem; }
+
+  h1 { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 0.25rem; }
+  .page-sub { font-size: 13px; color: var(--muted); margin-bottom: 2rem; line-height: 1.6; }
+
+  /* Step indicator */
+  .steps { display: flex; align-items: center; gap: 6px; margin-bottom: 1.75rem; }
+  .step { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+  .step-circle { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .step.active .step-circle { background: var(--blue); color: #fff; }
+  .step.done .step-circle { background: var(--green); color: #fff; }
+  .step.idle .step-circle { background: #e5e5e3; color: var(--muted); }
+  .step.active .step-label { color: var(--text); }
+  .step.done .step-label { color: var(--green-dark); }
+  .step.idle .step-label { color: var(--muted); }
+  .step-sep { flex: 1; height: 2px; background: #e5e5e3; border-radius: 2px; }
+  .step-sep.done { background: var(--green); }
+
+  /* Vote card */
+  .vote-card { background: var(--card); border-radius: var(--radius); padding: 1.5rem; border: 1.5px solid #e5e5e3; display: none; }
+  .vote-card.active { display: block; }
+  .agenda-num { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--blue); margin-bottom: 6px; }
+  .agenda-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 1.5rem; line-height: 1.5; }
+
+  .vote-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .vote-btn { padding: 20px 10px; border: 2px solid #e5e5e3; border-radius: 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 16px; font-weight: 700; cursor: pointer; background: var(--card); color: var(--muted); transition: all 0.12s; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .vote-btn .icon { font-size: 28px; }
+  .vote-btn.approve { border-color: #c8e6c9; color: var(--green); }
+  .vote-btn.approve:hover, .vote-btn.approve.selected { background: var(--green); color: #fff; border-color: var(--green); }
+  .vote-btn.reject { border-color: #ffcdd2; color: var(--red); }
+  .vote-btn.reject:hover, .vote-btn.reject.selected { background: var(--red); color: #fff; border-color: var(--red); }
+
+  .next-btn { display: block; width: 100%; margin-top: 1.25rem; padding: 15px; background: var(--blue); color: #fff; border: none; border-radius: 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; transition: opacity 0.12s; }
+  .next-btn:disabled { background: #ccc; cursor: not-allowed; }
+
+  /* Confirm screen */
+  .confirm-card { display: none; background: var(--card); border-radius: var(--radius); padding: 1.5rem; border: 1.5px solid #e5e5e3; }
+  .confirm-card.active { display: block; }
+  .confirm-title { font-size: 16px; font-weight: 700; color: var(--text); margin-bottom: 1.25rem; }
+  .confirm-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0f0ee; }
+  .confirm-row:last-of-type { border-bottom: none; margin-bottom: 1.25rem; }
+  .confirm-agenda { font-size: 13px; color: var(--muted); }
+  .confirm-choice { font-size: 14px; font-weight: 700; }
+  .confirm-choice.approve { color: var(--green); }
+  .confirm-choice.reject { color: var(--red); }
+  .submit-btn { display: block; width: 100%; padding: 15px; background: var(--blue); color: #fff; border: none; border-radius: 12px; font-family: 'Noto Sans JP', sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .submit-btn:disabled { background: #aaa; cursor: not-allowed; }
+  .back-btn { display: block; width: 100%; padding: 10px; margin-top: 8px; background: none; border: none; font-family: 'Noto Sans JP', sans-serif; font-size: 13px; color: var(--muted); cursor: pointer; }
+
+  /* Success */
+  .success-wrap { display: none; text-align: center; padding-top: 2rem; }
+  .success-circle { width: 96px; height: 96px; background: var(--blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem; animation: pop 0.4s cubic-bezier(0.175,0.885,0.32,1.275); }
+  @keyframes pop { 0%{transform:scale(0);opacity:0} 100%{transform:scale(1);opacity:1} }
+  .success-circle svg { width: 48px; height: 48px; color: #fff; }
+  .success-title { font-size: 22px; font-weight: 700; color: var(--text); margin-bottom: 0.5rem; }
+  .success-sub { font-size: 14px; color: var(--muted); line-height: 1.7; }
+  .result-summary { margin-top: 1.5rem; background: var(--card); border-radius: var(--radius); padding: 1rem 1.25rem; text-align: left; border: 1px solid #e5e5e3; }
+  .result-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0f0ee; font-size: 13px; }
+  .result-row:last-child { border-bottom: none; }
+  .result-label { color: var(--muted); }
+  .result-val.approve { font-weight: 700; color: var(--green); }
+  .result-val.reject { font-weight: 700; color: var(--red); }
+
+  .dupe-msg { margin-top: 1.5rem; padding: 14px 16px; background: #fff3cd; border-radius: 10px; font-size: 13px; color: #7a5900; text-align: center; display: none; }
+  .err-msg { margin-top: 1rem; padding: 12px 16px; background: #fce8e8; border-radius: 10px; font-size: 13px; color: #7a1a1a; text-align: center; display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Vote flow -->
+  <div id="vote-view">
+    <div class="school-badge">
+      <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/></svg>
+      生徒総会 — 採決
+    </div>
+    <h1>第4号議案の採決</h1>
+    <p class="page-sub">各議案に対して承認・否認を選択してください。</p>
+
+    <div class="steps">
+      <div class="step active" id="step-1">
+        <div class="step-circle">1</div>
+        <div class="step-label">第1項</div>
+      </div>
+      <div class="step-sep" id="sep-1"></div>
+      <div class="step idle" id="step-2">
+        <div class="step-circle">2</div>
+        <div class="step-label">第2項</div>
+      </div>
+      <div class="step-sep" id="sep-2"></div>
+      <div class="step idle" id="step-3">
+        <div class="step-circle">3</div>
+        <div class="step-label">確認</div>
+      </div>
+    </div>
+
+    <!-- Item 1 -->
+    <div class="vote-card active" id="card-1">
+      <div class="agenda-num">第4号議案 第1項</div>
+      <div class="agenda-title" id="title-1">議案名</div>
+      <div class="vote-btns">
+        <button class="vote-btn approve" id="btn-1-approve" onclick="selectVote(1,'approve')">
+          <span class="icon">✔</span>承認
+        </button>
+        <button class="vote-btn reject" id="btn-1-reject" onclick="selectVote(1,'reject')">
+          <span class="icon">✗</span>否認
+        </button>
+      </div>
+      <button class="next-btn" id="next-1" onclick="goToStep(2)" disabled>次へ →</button>
+    </div>
+
+    <!-- Item 2 -->
+    <div class="vote-card" id="card-2">
+      <div class="agenda-num">第4号議案 第2項</div>
+      <div class="agenda-title" id="title-2">議案名</div>
+      <div class="vote-btns">
+        <button class="vote-btn approve" id="btn-2-approve" onclick="selectVote(2,'approve')">
+          <span class="icon">✔</span>承認
+        </button>
+        <button class="vote-btn reject" id="btn-2-reject" onclick="selectVote(2,'reject')">
+          <span class="icon">✗</span>否認
+        </button>
+      </div>
+      <button class="next-btn" id="next-2" onclick="goToStep(3)" disabled>確認へ →</button>
+    </div>
+
+    <!-- Confirm -->
+    <div class="confirm-card" id="card-confirm">
+      <div class="confirm-title">投票内容の確認</div>
+      <div class="confirm-row">
+        <span class="confirm-agenda">第4号議案 第1項</span>
+        <span class="confirm-choice" id="confirm-1">—</span>
+      </div>
+      <div class="confirm-row">
+        <span class="confirm-agenda">第4号議案 第2項</span>
+        <span class="confirm-choice" id="confirm-2">—</span>
+      </div>
+      <button class="submit-btn" id="submit-btn" onclick="submitVotes()">投票を確定する</button>
+      <button class="back-btn" onclick="goToStep(1)">← 最初からやり直す</button>
+      <div class="err-msg" id="err-msg">通信エラーが発生しました。もう一度お試しください。</div>
+    </div>
+
+    <div class="dupe-msg" id="dupe-msg">すでに投票済みです。</div>
+  </div>
+
+  <!-- Success -->
+  <div class="success-wrap" id="success-view">
+    <div class="school-badge">
+      <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/></svg>
+      生徒総会 — 採決
+    </div>
+    <div class="success-circle">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+    </div>
+    <p class="success-title">投票完了！</p>
+    <p class="success-sub">ありがとうございました。</p>
+    <div class="result-summary" id="result-summary"></div>
+  </div>
+</div>
+
+<script>
+  const DB = 'https://soukaicheckin-default-rtdb.firebaseio.com';
+  const DEVICE_KEY = 'sokai_device_id';
+
+  const TITLES = {
+    1: '第1項の議案名をここに書く',
+    2: '第2項の議案名をここに書く'
+  };
+  document.getElementById('title-1').textContent = TITLES[1];
+  document.getElementById('title-2').textContent = TITLES[2];
+
+  const votes = { 1: null, 2: null };
+  const labelMap = { approve: '✔ 承認', reject: '✗ 否認' };
+
+  function getDeviceId() {
+    let id = localStorage.getItem(DEVICE_KEY);
+    if (!id) { id = 'dev_' + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(DEVICE_KEY, id); }
+    return id;
+  }
+
+  function selectVote(item, choice) {
+    votes[item] = choice;
+    ['approve','reject'].forEach(k => {
+      document.getElementById(`btn-${item}-${k}`).classList.toggle('selected', k === choice);
+    });
+    document.getElementById('next-' + item).disabled = false;
+  }
+
+  function goToStep(step) {
+    // Hide all cards
+    document.getElementById('card-1').classList.remove('active');
+    document.getElementById('card-2').classList.remove('active');
+    document.getElementById('card-confirm').classList.remove('active');
+
+    // Update step indicators
+    const states = { 1: 'idle', 2: 'idle', 3: 'idle' };
+    if (step === 1) { states[1] = 'active'; }
+    else if (step === 2) { states[1] = 'done'; states[2] = 'active'; }
+    else if (step === 3) { states[1] = 'done'; states[2] = 'done'; states[3] = 'active'; }
+
+    [1,2,3].forEach(i => {
+      const el = document.getElementById('step-' + i);
+      el.className = 'step ' + states[i];
+      if (states[i] === 'done') el.querySelector('.step-circle').textContent = '✔';
+      else el.querySelector('.step-circle').textContent = i;
+    });
+    document.getElementById('sep-1').className = 'step-sep' + (states[1] === 'done' ? ' done' : '');
+    document.getElementById('sep-2').className = 'step-sep' + (states[2] === 'done' ? ' done' : '');
+
+    if (step === 1) document.getElementById('card-1').classList.add('active');
+    else if (step === 2) document.getElementById('card-2').classList.add('active');
+    else if (step === 3) {
+      // Fill confirm
+      [1,2].forEach(i => {
+        const el = document.getElementById('confirm-' + i);
+        el.textContent = labelMap[votes[i]] || '—';
+        el.className = 'confirm-choice ' + (votes[i] || '');
+      });
+      document.getElementById('card-confirm').classList.add('active');
+    }
+  }
+
+  async function submitVotes() {
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true; btn.textContent = '送信中…';
+    document.getElementById('err-msg').style.display = 'none';
+    const deviceId = getDeviceId();
+    try {
+      const checkRes = await fetch(`${DB}/votes/devices/${deviceId}.json`);
+      if (await checkRes.json()) {
+        document.getElementById('dupe-msg').style.display = 'block';
+        document.getElementById('card-confirm').classList.remove('active');
+        return;
+      }
+      await fetch(`${DB}/votes/devices/${deviceId}.json`, { method: 'PUT', body: JSON.stringify({ time: new Date().toISOString() }) });
+      for (const item of [1,2]) {
+        const choice = votes[item];
+        const path = `${DB}/votes/item${item}/${choice}.json`;
+        const res = await fetch(path);
+        const current = (await res.json()) || 0;
+        await fetch(path, { method: 'PUT', body: JSON.stringify(current + 1) });
+      }
+      showSuccess();
+    } catch(e) {
+      document.getElementById('err-msg').style.display = 'block';
+      btn.disabled = false; btn.textContent = '投票を確定する';
+    }
+  }
+
+  function showSuccess() {
+    document.getElementById('vote-view').style.display = 'none';
+    document.getElementById('success-view').style.display = 'block';
+    document.getElementById('result-summary').innerHTML = [1,2].map(i =>
+      `<div class="result-row"><span class="result-label">第4号議案 第${i}項</span><span class="result-val ${votes[i]}">${labelMap[votes[i]]}</span></div>`
+    ).join('');
+  }
+
+  (async () => {
+    try {
+      const res = await fetch(`${DB}/votes/devices/${getDeviceId()}.json`);
+      if (await res.json()) {
+        document.getElementById('dupe-msg').style.display = 'block';
+        document.querySelectorAll('.vote-btn, .next-btn').forEach(b => b.disabled = true);
+      }
+    } catch(e) {}
+  })();
+</script>
+</body>
+</html>
